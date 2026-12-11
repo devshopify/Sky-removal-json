@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopify 资源搬迁分析 · 操作手册</title>
+<style>
+  :root {
+    --brand: #2b6cf6;
+    --brand-soft: #eef4ff;
+    --text: #101828;
+    --text-2: #475467;
+    --muted: #8a93a3;
+    --border: #e4e7ec;
+    --ok: #0f9d58;
+    --warn: #c47c14;
+    --danger: #d92d20;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f5f7fa;
+    color: var(--text);
+    font: 14px/1.75 -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  .page {
+    max-width: 1060px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+  header {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px 30px;
+    margin-bottom: 22px;
+  }
+  h1 {
+    margin: 0 0 8px;
+    font-size: 25px;
+    letter-spacing: -0.4px;
+  }
+  .lead {
+    margin: 0;
+    color: var(--text-2);
+    font-size: 13.5px;
+  }
+  .meta {
+    margin-top: 14px;
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .meta b { color: var(--text-2); font-weight: 600; }
+  section {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 26px 30px;
+    margin-bottom: 18px;
+  }
+  h2 {
+    margin: 0 0 4px;
+    font-size: 17px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  h2 .n {
+    flex: 0 0 auto;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--brand);
+    color: #fff;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  h2 + .sub {
+    color: var(--muted);
+    font-size: 12.5px;
+    margin: 0 0 16px 31px;
+  }
+  h3 { font-size: 14px; margin: 22px 0 8px; }
+  p { margin: 10px 0; color: var(--text-2); }
+  ol, ul { margin: 10px 0; padding-left: 22px; color: var(--text-2); }
+  li { margin: 6px 0; }
+  code {
+    background: #f4f6fa;
+    border: 1px solid #e8ecf3;
+    border-radius: 5px;
+    padding: 1px 5px;
+    font: 12px/1.6 ui-monospace, Consolas, monospace;
+    color: #334155;
+  }
+  pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow: auto;
+    font: 12.5px/1.7 ui-monospace, Consolas, monospace;
+    margin: 12px 0;
+  }
+  pre code { background: none; border: 0; color: inherit; padding: 0; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid #eef1f6;
+    vertical-align: top;
+  }
+  th { background: #fafbfd; font-size: 12px; color: var(--muted); font-weight: 600; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .tag {
+    display: inline-block;
+    font-size: 11.5px;
+    padding: 1px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .t-missing { background: #fee4e2; color: var(--danger); }
+  .t-mod { background: #fef0d6; color: var(--warn); }
+  .t-same { background: #e6f6ec; color: var(--ok); }
+  .t-dl { background: var(--brand-soft); color: var(--brand); }
+  .t-lock { background: #eef1f5; color: #64748b; }
+  .shot {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: block;
+    margin: 6px 0 4px;
+  }
+  .cap { font-size: 12px; color: var(--muted); margin: 0 0 18px; }
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin: 14px 0 4px;
+  }
+  .step {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: #fcfdff;
+  }
+  .step .idx {
+    font-size: 11px;
+    color: var(--brand);
+    font-weight: 700;
+    letter-spacing: .5px;
+  }
+  .step b { display: block; margin: 2px 0 3px; font-size: 13px; }
+  .step span { font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .note {
+    border-left: 3px solid var(--brand);
+    background: var(--brand-soft);
+    border-radius: 0 8px 8px 0;
+    padding: 11px 14px;
+    margin: 14px 0;
+    font-size: 12.8px;
+    color: #2b4a86;
+  }
+  .warnbox {
+    border-left: 3px solid var(--warn);
+    background: #fdf6e9;
+    border-radius: 0 8px 8px 0;
+    padding: 11px 14px;
+    margin: 14px 0;
+    font-size: 12.8px;
+    color: #7a5210;
+  }
+  .faq { border-top: 1px solid #eef1f6; padding-top: 14px; margin-top: 14px; }
+  .faq:first-of-type { border-top: 0; padding-top: 0; margin-top: 8px; }
+  .faq b { display: block; margin-bottom: 3px; color: var(--text); font-size: 13px; }
+  .faq p { margin: 0; font-size: 12.8px; }
+  footer { text-align: center; color: #b6becc; font-size: 11.5px; padding-top: 10px; }
+  @media print {
+    body { background: #fff; }
+    section, header { border: 0; padding: 0 0 18px; page-break-inside: avoid; }
+    .page { max-width: none; padding: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>Shopify 资源搬迁分析 · 操作手册</h1>
+  <p class="lead">对比两个主题，找出目标站点缺哪些文件、哪些内容不一样，把要搬的一次性复制过去或打包下载。</p>
+  <div class="meta">
+    <span><b>在线使用</b>　https://devshopify.github.io/Sky-removal-json/</span>
+    <span><b>环境</b>　Chrome、Edge（新版）</span>
+    <span><b>特点</b>　纯前端，文件不出本机</span>
+  </div>
+</header>
+
+<section id="s1">
+  <h2><span class="n">1</span>快速上手</h2>
+  <p class="sub">整条链路五步，一次完整的搬迁通常 2 分钟以内。</p>
+  <div class="steps">
+    <div class="step">
+      <div class="idx">STEP 1</div>
+      <b>选源站点 A</b>
+      <span>上传要搬走的主题 zip，或直接选本地主题文件夹。</span>
+    </div>
+    <div class="step">
+      <div class="idx">STEP 2</div>
+      <b>选目标站点 B</b>
+      <span>选要写入的主题。它只用于比对，不会被改动。</span>
+    </div>
+    <div class="step">
+      <div class="idx">STEP 3</div>
+      <b>选入口模板</b>
+      <span>在「要搬迁的 JSON」里挑一个模板，比如 <code>templates/product.xxx.json</code>。</span>
+    </div>
+    <div class="step">
+      <div class="idx">STEP 4</div>
+      <b>开始分析</b>
+      <span>工具顺着这个模板的引用，把依赖文件全部扫出来。</span>
+    </div>
+    <div class="step">
+      <div class="idx">STEP 5</div>
+      <b>勾选并执行</b>
+      <span>看状态、勾要搬的，然后直接写入 B 站或打包下载。</span>
+    </div>
+  </div>
+  <div class="note">
+    文件夹方式需要浏览器授权：选完目录后浏览器会弹窗确认读写权限。没有写权限时，执行会退化成「打包下载」。
+  </div>
+</section>
+
+<section id="s2">
+  <h2><span class="n">2</span>界面说明</h2>
+  <p class="sub">下图每个编号对应下面的一段说明，按 1 → 2 → 4 → 5 的顺序操作，6~9 用来判断该搬什么。</p>
+  <a href="./ui-annotated.png" target="_blank" title="点击查看原图">
+    <img class="shot" src="./ui-annotated.png" alt="界面功能对照图">
+  </a>
+  <p class="cap">截图基于示例数据（A-theme → B-theme），实际使用时数字会不同。点图可看原图。</p>
+
+  <table>
+    <thead>
+      <tr><th style="width:52px">编号</th><th style="width:150px">区域</th><th>作用</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><b>1</b></td><td>源站点 A</td><td>要搬走的主题。支持 zip 与文件夹；显示文件数、体积和识别到的目录结构。</td></tr>
+      <tr><td><b>2</b></td><td>目标站点 B</td><td>要写入的主题，仅作对比基准。只读，不会因为分析被修改。</td></tr>
+      <tr><td><b>3</b></td><td>图片与导出</td><td>图片来源地址（默认当前域名 CDN）、导出 ZIP 名称。</td></tr>
+      <tr><td><b>4</b></td><td>入口模板</td><td>分析的起点。可按文件名搜索，选中后点下方「开始分析」。</td></tr>
+      <tr><td><b>5</b></td><td>开始分析</td><td>扫描入口模板引用到的全部文件（liquid / JSON / CSS / JS / 图片 / 视频）。</td></tr>
+      <tr><td><b>6</b></td><td>结果概览</td><td>版块数、依赖文件总数、缺失、冲突、已存在、图片待下载、视频仅展示、未解析引用。</td></tr>
+      <tr><td><b>7</b></td><td>筛选与搜索</td><td>按状态过滤（全部 / 缺失 / 待下载 / 冲突 / 已存在），或输入路径关键字过滤。</td></tr>
+      <tr><td><b>8</b></td><td>依赖分组</td><td>按类型分组，可整组折叠；组头右侧是这一组的缺失 / 冲突小计。</td></tr>
+      <tr><td><b>9</b></td><td>状态标记</td><td>每一行的判断结果，含义见第 3 节。</td></tr>
+      <tr><td><b>10</b></td><td>复制视频文件名</td><td>只复制文件名（<code>a.webp</code> / <code>a.mp4</code>），不带 <code>videos/</code> 这类目录前缀，方便去后台 Files 搜索。</td></tr>
+      <tr><td><b>11</b></td><td>执行栏</td><td>已选项数量与体积、待下载数量、冲突未选提醒，右侧是「打包下载」或「直接写入」。</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="s3">
+  <h2><span class="n">3</span>结果怎么读</h2>
+  <p class="sub">每一行只有一个状态，决定它会不会被搬过去。</p>
+  <table>
+    <thead>
+      <tr><th style="width:110px">状态</th><th style="width:150px">含义</th><th>默认行为</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="tag t-missing">缺失</span></td>
+        <td>B 站没有这个文件</td>
+        <td>默认勾选，执行时复制 / 下载过去</td>
+      </tr>
+      <tr>
+        <td><span class="tag t-mod">冲突</span></td>
+        <td>两边同名但内容不同</td>
+        <td><b>默认不勾</b>。需要你判断：B 站的新改动要保留，还是用 A 站覆盖</td>
+      </tr>
+      <tr>
+        <td><span class="tag t-same">已存在</span></td>
+        <td>内容和 B 站一致</td>
+        <td>跳过，不参与复制</td>
+      </tr>
+      <tr>
+        <td><span class="tag t-dl">待下载</span></td>
+        <td>媒体文件（多是图片），需要下载后上传到 B 站</td>
+        <td>勾选后下载到 zip</td>
+      </tr>
+      <tr>
+        <td><span class="tag t-lock">仅展示</span></td>
+        <td>自动识别出的视频</td>
+        <td>不下载，只列出名字供人工处理；可点行尾复制文件名</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>概览里的两个关键数字</h3>
+  <ul>
+    <li><b>版块数</b>：入口 JSON 里定义了多少个 section。非 Plus 店铺每个模板上限 25 个，超过时「版块数」后面会出现橙色感叹号，鼠标悬停有说明。</li>
+    <li><b>未解析引用</b>：路径由变量拼出来的引用，静态分析无法确定，需要人工确认，展开后能看到出处。</li>
+  </ul>
+</section>
+
+<section id="s4">
+  <h2><span class="n">4</span>执行与导出</h2>
+  <p class="sub">工具会自动判断能不能直接写，决定不了的时候按提示走。</p>
+  <table>
+    <thead>
+      <tr><th style="width:170px">场景</th><th>行为</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>B 站选了文件夹且有写权限</td>
+        <td><b>直接写入</b>：把文件逐个复制到 B 站主题目录，同名冲突按你的勾选处理</td>
+      </tr>
+      <tr>
+        <td>B 站是 zip / 没有写权限</td>
+        <td><b>打包下载</b>：生成 zip，解压后手动拖进主题或 Files</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>ZIP 命名规则</h3>
+  <table>
+    <thead>
+      <tr><th style="width:130px">包</th><th>文件名</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>图片</td><td><code>&lt;导出 ZIP 名称&gt;.zip</code>（用你填的名字，不加后缀）</td></tr>
+      <tr><td>主题文件</td><td>只有它一个包时用原名；和图片包同时存在时用 <code>-主题文件</code> 后缀</td></tr>
+      <tr><td>没填名称</td><td><code>图片-&lt;入口&gt;-&lt;时间戳&gt;.zip</code> 这样的默认命名</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="s5">
+  <h2><span class="n">5</span>图片、视频与样式</h2>
+  <p class="sub">这三类最容易在搬迁后「看起来搬成功了但页面不对」，工具做了针对性处理。</p>
+
+  <h3>图片：按 JSON 里的扩展名转码</h3>
+  <p>
+    有些主题的素材文件名和真实内容不一致（比如写 <code>xxx.webp</code>、实际是 PNG）。
+    Shopify 上传时按内容识别类型，会把它改名成 <code>.png</code>，导致主题里的
+    <code>shopify://shop_images/xxx.webp</code> 引用对不上、图片不显示。
+  </p>
+  <p>
+    工具下载后会读文件头判断真实格式：如果和 JSON 里的扩展名不符，就用 canvas 重新编码成
+    JSON 写的那种格式（写 <code>.webp</code> 就转成真 WebP），保证上传后文件名不变。
+    执行完成弹窗里会显示「按 JSON 扩展名转码」的数量。
+  </p>
+  <div class="warnbox">
+    转码是有损重编码，会丢掉 EXIF；转 JPEG 时透明区域会被填成白色。如果原图需要保留元数据，请手工处理。
+  </div>
+
+  <h3>视频：识别但不下载</h3>
+  <p>
+    自动识别出来的视频只列在「视频」分组里（标为「仅展示」），行尾有「复制视频文件名」按钮，
+    方便去 B 站后台 Files 按名字找。原因是 CDN 上视频地址是哈希路径，靠文件名拼不出来，强行下载只会 404。
+    所以视频需要人工在后台找到后单独上传。
+  </p>
+
+  <h3>CSS / JS：跟着引用一起搬</h3>
+  <p>
+    <code>{{ 'x.css' | asset_url | stylesheet_tag }}</code>、
+    <code>{{ 'x.js' | asset_url | script_tag }}</code>、<code>page_css</code> 设置、
+    CSS 里的 <code>url(...)</code> 都会被识别，命中的样式和脚本会出现在「样式 / 脚本」分组里。
+    漏掉它们最容易出现的现象是：结构搬过去了，但样式全丢。
+  </p>
+</section>
+
+<section id="s6">
+  <h2><span class="n">6</span>常见问题</h2>
+
+  <div class="faq">
+    <b>图片上传到 B 站后扩展名变了、页面图裂</b>
+    <p>先确认是不是用最新版本下载的（会自动按 JSON 扩展名转码）。如果 B 站已经存在旧批次，需要删掉重传，或把引用统一改成新扩展名。</p>
+  </div>
+
+  <div class="faq">
+    <b>某个 CSS / JS 没被扫出来</b>
+    <p>检查它是不是动态拼接的路径（例如 <code>{{ 'x-' | append: id | append: '.css' | asset_url }}</code>）。这类静态分析拿不到，会出现在「未解析引用」里，需要手工处理。</p>
+  </div>
+
+  <div class="faq">
+    <b>版块数超过 25 会怎样</b>
+    <p>非 Plus 店铺每个 JSON 模板最多 25 个 section，超出的不会生效。看到橙色感叹号就说明该模板需要合并或删减版块。</p>
+  </div>
+
+  <div class="faq">
+    <b>冲突项要不要勾</b>
+    <p>默认不勾是有意的：冲突意味着 B 站这份被改过。确认 B 站的改动不重要、可以覆盖时再勾；反过来应该先备份 B 站那份。</p>
+  </div>
+
+  <div class="faq">
+    <b>分析很慢 / 文件特别多</b>
+    <p>入口模板越大，扫出来的依赖越多。可以先选主模板跑一遍，再单独跑其它模板；把范围缩到单个模板比一次选首页模板快很多。</p>
+  </div>
+
+  <div class="faq">
+    <b>文件会不会传到服务器</b>
+    <p>不会。工具是纯前端页面，选的文件只在浏览器内存里处理，唯一的网络请求是下载图片素材时访问 CDN。</p>
+  </div>
+</section>
+
+<section id="s7">
+  <h2><span class="n">7</span>已知限制</h2>
+  <ul>
+    <li>动态拼接的路径无法静态解析，只能归到「未解析引用」人工确认。</li>
+    <li>自动识别的视频不下载（地址靠文件名拼不出来），只做展示。</li>
+    <li>图片转码是有损重编码，会丢 EXIF；对画质有严格要求时请手工处理。</li>
+    <li>对比只看文件内容，不看运行时效果；Liquid 逻辑问题工具判断不了。</li>
+  </ul>
+</section>
+
+<footer>Shopify 资源搬迁分析 · 操作手册</footer>
+</div>
+</body>
+</html>
