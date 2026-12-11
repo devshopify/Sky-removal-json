@@ -655,7 +655,7 @@ input::placeholder { color: #a9b0bd; font-family: -apple-system, "PingFang SC", 
   box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
-.modal-box.narrow { width: 520px; }
+.modal-box.narrow { width: 760px; max-height: 84vh; }
 .modal-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 13px 16px; border-bottom: 1px solid var(--border);
@@ -716,6 +716,43 @@ input::placeholder { color: #a9b0bd; font-family: -apple-system, "PingFang SC", 
   word-break: break-all; color: var(--text-2);
 }
 .row-gap { display: flex; gap: 8px; }
+
+/* 执行结果里的失败项：完整路径要能看全，不省略 */
+.fail-row {
+  border: 1px solid #f4dedb;
+  background: #fffbfa;
+  border-radius: 8px;
+  padding: 9px 11px;
+  margin: 8px 0;
+}
+.fail-path { display: flex; align-items: flex-start; gap: 8px; }
+.fail-path code {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: 11.5px/1.6 var(--mono);
+  color: #7a271a;
+  word-break: break-all;
+  white-space: normal;
+}
+.fail-path .mini-btn { flex: 0 0 auto; }
+.fail-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: #8a5a10;
+}
+.fail-raw {
+  margin: 4px 0 0;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  font-family: var(--mono);
+  word-break: break-word;
+}
+.copy-all { margin: 8px 0 2px; }
 
 /* Toast */
 .toast {

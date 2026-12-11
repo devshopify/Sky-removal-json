@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue';
-import { ui, siteB, exportSiteZip } from '../composables/useMigration.js';
+import { ui, siteB, exportSiteZip, toast } from '../composables/useMigration.js';
 import { BUNDLE_LABEL } from '../core/bundle.js';
+import { explainFsError } from '../core/fs-errors.js';
 
 const res = computed(() => ui.result);
 
@@ -32,6 +33,35 @@ function humanSize(bytes) {
 function close() {
   ui.result = null;
 }
+
+/** 写剪贴板，失败时退回 textarea 方案 */
+async function writeClipboard(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+}
+
+/** 复制单条路径 / 错误文本，长文本给出截断提示 */
+async function copyText(text) {
+  const value = String(text || '');
+  if (!value) return;
+  await writeClipboard(value);
+  toast(`已复制：${value.length > 36 ? `${value.slice(0, 36)}…` : value}`);
+}
+
+/** 批量复制失败路径，一次全贴到编辑器里排查 */
+async function copyList(list, label) {
+  if (!list.length) return;
+  await writeClipboard(list.join('\n'));
+  toast(`已复制 ${list.length} 条${label}`);
+}
 </script>
 
 <template>
@@ -48,9 +78,23 @@ function close() {
         <div class="res-section-title">主题文件</div>
         <div class="stat-line"><span>成功</span><b class="ok">{{ res.copied.length }}</b></div>
         <div class="stat-line"><span>失败</span><b :class="{ danger: res.failed.length }">{{ res.failed.length }}</b></div>
-        <div v-for="f in res.failed" :key="f.rel" class="stat-line">
-          <span class="mono-small">{{ f.rel }}</span><b class="danger">{{ f.reason }}</b>
-        </div>
+        <template v-if="res.failed.length">
+          <button
+            v-if="res.failed.length > 1"
+            class="mini-btn copy-all"
+            @click="copyList(res.failed.map((f) => f.rel), '失败路径')"
+          >
+            复制全部失败路径
+          </button>
+          <div v-for="f in res.failed" :key="f.rel" class="fail-row">
+            <div class="fail-path">
+              <code>{{ f.rel }}</code>
+              <button class="mini-btn" @click="copyText(f.rel)">复制</button>
+            </div>
+            <p v-if="explainFsError(f.reason)" class="fail-hint">{{ explainFsError(f.reason) }}</p>
+            <p class="fail-raw">{{ f.reason }}</p>
+          </div>
+        </template>
 
         <template v-if="res.downloads">
           <div class="res-section-title">媒体下载</div>
@@ -60,8 +104,12 @@ function close() {
           <div v-if="originalCount" class="stat-line">
             <span>其中取原图（已去掉尺寸后缀）</span><b class="ok">{{ originalCount }}</b>
           </div>
-          <div v-for="d in failedDownloads" :key="d.name" class="stat-line">
-            <span class="mono-small">{{ d.name }}</span><b class="danger">{{ d.reason }}</b>
+          <div v-for="d in failedDownloads" :key="d.name" class="fail-row">
+            <div class="fail-path">
+              <code>{{ d.name }}</code>
+              <button class="mini-btn" @click="copyText(d.name)">复制</button>
+            </div>
+            <p class="fail-raw">{{ d.reason }}</p>
           </div>
           <p v-if="notFoundCount" class="zip-tip">
             有 {{ notFoundCount }} 个文件按名字拼出的地址不存在（404）。Shopify 托管的视频地址形如

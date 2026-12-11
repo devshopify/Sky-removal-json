@@ -77,24 +77,47 @@ export async function createFsaReader(dirHandle, { writable = false, onProgress 
       if (!writable) throw new Error('该目录未授权写入');
       const parts = rel.split('/');
       const fileName = parts.pop();
-      let dir = dirHandle;
-      for (const p of parts) {
-        // eslint-disable-next-line no-await-in-loop
-        dir = await dir.getDirectoryHandle(p, { create: true });
-      }
-      const fh = await dir.getFileHandle(fileName, { create: true });
-      const w = await fh.createWritable();
-      await w.write(bytes);
-      await w.close();
 
-      index.set(rel, fh);
-      const f = await fh.getFile();
-      const existing = meta.find((m) => m.rel === rel);
-      if (existing) {
-        existing.size = f.size;
-        existing.mtime = f.lastModified;
-      } else {
-        meta.push({ rel, size: f.size, mtime: f.lastModified });
+      // 磁盘上的文件被别的程序（网盘同步、编辑器）改过时，浏览器会报
+      // 「state cached in an interface object… changed since it was read」。
+      // 重新取一次句柄再写，绝大多数情况能直接过去。
+      const isStale = (e) => /state cached in an interface object|state had changed since it was read/i.test(String(e && e.message));
+
+      let attempt = 0;
+      for (;;) {
+        attempt += 1;
+        let dir = dirHandle;
+        for (const p of parts) {
+          // eslint-disable-next-line no-await-in-loop
+          dir = await dir.getDirectoryHandle(p, { create: true });
+        }
+        // eslint-disable-next-line no-await-in-loop
+        const fh = await dir.getFileHandle(fileName, { create: true });
+
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          const w = await fh.createWritable();
+          // eslint-disable-next-line no-await-in-loop
+          await w.write(bytes);
+          // eslint-disable-next-line no-await-in-loop
+          await w.close();
+
+          index.set(rel, fh);
+          // eslint-disable-next-line no-await-in-loop
+          const f = await fh.getFile();
+          const existing = meta.find((m) => m.rel === rel);
+          if (existing) {
+            existing.size = f.size;
+            existing.mtime = f.lastModified;
+          } else {
+            meta.push({ rel, size: f.size, mtime: f.lastModified });
+          }
+          return;
+        } catch (e) {
+          if (attempt >= 2 || !isStale(e)) throw e;
+          // eslint-disable-next-line no-await-in-loop
+          await new Promise((r) => setTimeout(r, 120));
+        }
       }
     },
   };
