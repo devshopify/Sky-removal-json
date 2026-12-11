@@ -3,8 +3,8 @@
 把 A 站点的某个 JSON 搬到 B 站点之前，先看清楚它到底牵出了哪些文件。
 
 选中 A 站的一个模板 JSON，工具会顺着 Shopify 的引用结构展开 `template → section → snippet`，
-逐个检查 B 站是否已有；同时把 JSON 里 `shopify://` 引用的图片按你给的 CDN 地址拼接下载。
-最后给出一个可勾选的表格，确认后才动文件。
+连同它们引用的 CSS / JS / 图片一起列出来，逐个检查 B 站是否已有；
+图片可以从你的 CDN 地址直接下载打包。最后给出一个可勾选的表格，确认后才动文件。
 
 **纯前端运行**：所有解析都在浏览器里完成，主题文件不会上传到任何服务器。
 
@@ -37,33 +37,33 @@ npm run preview    # 预览构建结果
 
 ## 分析范围
 
-默认只关心两类，其余目录（css / js / 字体 / 子 JSON）不纳入：
+默认覆盖 liquid、媒体、样式和脚本：
 
 | 类型 | 处理方式 |
 | --- | --- |
 | **liquid**（section / snippet / layout） | 顺着 `{% render %}` `{% section %}` 递归展开，逐个比对 B 站 |
-| **媒体** | `shopify://` 协议的引用（`shop_images` / `videos` / `files`）进下载清单。A 站 `assets/` 里有同名文件的走文件比对 |
+| **样式 / 脚本** | `{{ 'x.css' \| asset_url \| stylesheet_tag }}`、`script_tag`、`page_css` 字段、CSS 里的 `url(...)` 都会识别，命中的 CSS / JS 一起纳入比对 |
+| **媒体** | `shopify://` 协议的引用（`shop_images` / `files`）进下载清单；`videos` 只列清单不下载（见下文）；A 站 `assets/` 里有同名文件的走文件比对 |
 
 `https://cdn.shopify.com/...` 这类带完整地址的图片本身就能跨站访问，不进下载清单，
 只在「其他外部引用」里列出来备查。
 
-**`page_css` 字段单独处理**：它存的是不带扩展名的样式名，支持分号分隔多个——
+`page_css` 字段存的是不带扩展名的样式名，支持分号分隔多个：
 
 ```
 "page_css": "product-s9-pro"                  → product-s9-pro.css
 "page_css": "product-s9-pro; product-s9-diff" → product-s9-pro.css + product-s9-diff.css
 ```
 
-这类样式默认不在范围内，但只要出现在 `page_css` 里就会强制纳入比对。
-
 入口 JSON 自身始终在清单里。
 
-## 四种结果
+## 结果状态
 
 - **缺失** —— B 站没有，需要搬迁（默认勾选）
-- **待下载** —— `shopify://` 引用的图片 / 视频，执行时按 CDN 地址下载并打包
+- **待下载** —— `shopify://shop_images/...` 引用的图片，执行时按 CDN 地址下载并打包
 - **冲突** —— B 站有同名文件但内容不同（大小 + SHA-256 判定），默认不勾
 - **已存在** —— 内容完全一致，不需要动
+- **仅展示** —— 视频，只列名字不下载，行尾可「复制视频文件名」到后台搜索
 
 另有单独列出、不自动处理的：CDN 完整地址、App 嵌入块、外部链接、
 `{% render some_var %}` 这类动态引用。
@@ -72,15 +72,15 @@ npm run preview    # 预览构建结果
 
 - **B 站目录已授权写入**：文件直接写进去，并自动重新扫描 B 站。
 - **拖的是 zip / 未授权写入**：生成 `主题文件-<模板名>-<时间戳>.zip`，解压覆盖到 B 站主题根即可。
-- **媒体单独打包**：图片和视频分开成两个 zip，解压后把文件上传到 B 站后台 **Files**，保持同名，
+- **图片单独打包**：解压后把文件上传到 B 站后台 **Files**，保持同名，
   JSON 里的 `shopify://shop_images/xxx.jpg` 就会直接生效。
+- **视频不打包**：只给出清单和文件名，需要人工在后台 Files 里按名字找到后处理。
 
-导出 ZIP 名称填了自定义值时，图片包直接用它，其它包加类型后缀区分：
+导出 ZIP 名称填了自定义值时，图片包直接用它，主题包加类型后缀区分：
 
 | 包 | 文件名 |
 | --- | --- |
 | 图片 | `<自定义名>.zip` |
-| 视频 | `<自定义名>-视频.zip` |
 | 主题文件 | 只有这一个包时用 `<自定义名>.zip`，与其它包同时存在时用 `<自定义名>-主题文件.zip` |
 
 ## 浏览器要求
@@ -109,67 +109,21 @@ npm run deploy:gh
 
 改仓库地址的话，设环境变量 `GH_PAGES_REPO` 即可；改子路径改 `.env.ghpages` 里的 `VITE_BASE`。
 
-## 批量下载后台 Files（视频）
+## 视频：只列清单，不下载
 
-网页版是纯前端，拿不到后台登录态；而 `{{ 'videos/xxx.mov' | file_url }}` 这类引用
-对应的真实地址是 `cdn.shopify.com/videos/c/vp/<hash>/…`，靠文件名拼不出来。
-这时用本地脚本走 Admin API，把 Files 里每个文件的真实地址取回来，按后台原名下载。
+`{{ 'videos/t16ph.mov' | file_url }}` 这类引用，真实地址在 CDN 上是哈希路径
+（`cdn.shopify.com/videos/c/vp/<hash>/...`），靠文件名拼不出来，按文件名拼地址只会拿到 404。
 
-1. Shopify 后台 → 设置 → 应用 → **在 Dev Dashboard 中构建应用**（2026-01 之后新建应用只能走这里）
-2. Dev Dashboard → **Create app** → 建一个 version：App URL 随便填（如 `http://localhost`），
-   权限只勾 `read_files` → **Release**
-3. 在该 app 里 **Install app**，选择要读的店铺（同一组织下的店可复选）
-4. app → Settings 复制 **Client ID** 与 **Client secret**
-5. 复制 `.env.videos.example` 为 `.env.videos`，填进去（该文件已 gitignore）
+所以工具对视频只做两件事：
 
-**注意两点：**
+1. 在「视频」分组里列出来，标 **仅展示**；即使一个都没识别到，这一栏也会保留
+2. 行尾提供「复制视频文件名」，把 `videos/xxx.mov` 变成 `xxx.mov`，方便去后台 Files 搜索
 
-- 脚本里的店铺要用 **myshopify 子域名**（后台地址栏 `admin.shopify.com/store/<handle>` 的 handle），
-  不是 `global.dreametech.com` 这种自定义域名 —— Admin API 不认自定义域名。
-- 新应用没有静态 token，脚本每次运行时用 Client ID/Secret 现换一个 24 小时有效的 token，
-  不需要你手动续。一份凭据可以跑所有已安装该应用的店铺。
+搬视频走手工流程：B 站后台 Files 搜文件名 → 下载并上传 → 确认 JSON 里的
+`shopify://videos/...` 引用在新站能对上。
 
-```
-SHOPIFY_CLIENT_ID=xxx
-SHOPIFY_CLIENT_SECRET=shpss_xxx
-SHOPIFY_SHOPS=dreame-global,dreame-de
-```
-
-```bash
-npm run files -- --dry                            # 只列 name → url，先确认能读通
-npm run files -- --type video --zip               # 下载全部视频并打包
-npm run files -- --type video --names list.txt    # 只下名单里的名字
-```
-
-输出在 `data/downloads/`，文件名与后台一致；同时生成 `names-and-urls.txt`，
-可以整段粘进网页版的「视频地址补充」，让它和主题文件一起打进 `-视频.zip`。
-
-> **视频下载目前是关闭状态。** `src/core/features.js` 里的 `VIDEO_DOWNLOAD_ENABLED = false`
-> 时，网页版只展示视频清单（含「仅展示」标记和复制文件名按钮），「视频地址补充」输入框隐藏。
-> 需要恢复把常量改成 `true` 即可，配套逻辑都还在。
-
-### app 和店铺不在同一个组织时（第三方开发）
-
-client credentials 要求 app 与店铺同属一个组织。如果你只是给别家店做开发，
-用授权码流程：由店铺管理员授权一次，拿到的是 offline token，不会过期。
-
-1. Dev Dashboard 的 app 里，把 **Allowed redirection URLs** 填成 `http://localhost`
-2. 生成授权链接：
-
-   ```bash
-   npm run files -- --authorize
-   ```
-
-3. 把链接发给店铺管理员（或自己用有「批准应用」权限的账号）打开并授权
-4. 授权后浏览器跳到 `http://localhost/?code=xxx`，页面打不开是正常的；
-   复制地址栏里 `code=` 后面那段
-5. 换 token 并缓存（存在 `.shopify-token.json`，已 gitignore，长期有效）：
-
-   ```bash
-   npm run files -- --code <粘贴授权码>
-   ```
-
-之后直接 `npm run files -- --type video --zip` 即可，脚本会优先用缓存 token。
+> 仓库里的 `scripts/fetch-files.js` 是早期实验脚本（走 Admin API 取真实地址），
+> 没有接入界面，也不在正式流程里。
 
 ## 开发
 
@@ -197,4 +151,5 @@ npm test    # 用 test/fixtures 里的 A/B 主题跑断言
 - `locales/*.schema.json` 里的翻译 key 不在解析范围内。搬的 section 若用了 `"t:"` 翻译，
   记得同步语言文件。
 - `settings_data.json` 这类店铺配置不会被分析。
-- JS 里拼接太深的路径抓不到——这也是默认不分析 js 的原因之一。
+- JS / CSS 里动态拼接的路径（`'/assets/' + name + '.js'`）抓不到，会归到「未解析引用」，需要人工确认。
+- 视频只做清单不下载，见上文。
