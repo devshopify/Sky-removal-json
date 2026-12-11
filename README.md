@@ -13,6 +13,9 @@
 构建产物是纯静态文件，部署到任意静态托管即可（Vercel / Netlify / GitHub Pages / 对象存储）。
 打开网址就能用。
 
+操作手册（带界面功能标注图）：**https://devshopify.github.io/Sky-removal-json/docs/**
+源文件在 `docs/`，构建时会自动复制到 `dist/docs`。
+
 ## 本地运行
 
 ```bash
