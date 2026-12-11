@@ -95,6 +95,7 @@ const DEFAULTS = [
   { site: "沙特(KSA)", url: "https://ksa.dreametech.com/cdn/shop/files/", region: "新兴区" },
   { site: "秘鲁(PE)", url: "https://pe.dreametech.com/cdn/shop/files/", region: "新兴区" },
   { site: "US", url: "https://www.dreametech.com/cdn/shop/files/", region: "其他站点" },
+  { site: "JP", url: "https://www.dreametech.jp/cdn/shop/files/", region: "其他站点" },
 ];
 // DEFAULTS_END
 
@@ -112,12 +113,37 @@ function normalize(item) {
   };
 }
 
+/* 每次往 DEFAULTS 里增删站点，把版本号 +1，老数据会补齐一次新站点 */
+const DEFAULTS_VER = '2';
+const VER_KEY = 'shopify_site_image_urls_ver';
+
 function load() {
-  let list;
-  try { list = JSON.parse(localStorage.getItem(KEY)) || DEFAULTS; }
-  catch (e) { list = DEFAULTS; }
-  if (!Array.isArray(list)) list = DEFAULTS;
-  return list.map(normalize);
+  let stored;
+  try { stored = JSON.parse(localStorage.getItem(KEY)); } catch (e) { stored = null; }
+
+  if (!Array.isArray(stored)) {
+    const fresh = DEFAULTS.map(normalize);
+    save(fresh);
+    localStorage.setItem(VER_KEY, DEFAULTS_VER);
+    return fresh;
+  }
+
+  const list = stored.map(normalize);
+
+  // 老数据只补一次：补过之后自己删掉的站点不会再被加回来
+  if (localStorage.getItem(VER_KEY) !== DEFAULTS_VER) {
+    const seen = new Set(list.map((item) => String(item.site).trim().toLowerCase()));
+    DEFAULTS.forEach((item) => {
+      const key = String(item.site).trim().toLowerCase();
+      if (seen.has(key)) return;
+      list.push(normalize(item));
+      seen.add(key);
+    });
+    save(list);
+    localStorage.setItem(VER_KEY, DEFAULTS_VER);
+  }
+
+  return list;
 }
 function save(list) { localStorage.setItem(KEY, JSON.stringify(list)); }
 
