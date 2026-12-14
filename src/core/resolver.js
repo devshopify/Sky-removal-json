@@ -1,5 +1,5 @@
 import { basename, extname } from './path-utils.js';
-import { categoryOf } from './parsers/shared.js';
+import { categoryOf, classifyString } from './parsers/shared.js';
 import { parseJsonRefs } from './parsers/json.js';
 import { parseLiquidRefs } from './parsers/liquid.js';
 import { parseCssRefs } from './parsers/css.js';
@@ -103,6 +103,21 @@ function resolveRef(site, ref) {
     case 'snippet-variable':
       return { dynamic: { kind: 'snippet-variable', target: t, key: ref.key, raw: ref.raw } };
     case 'asset': {
+      // HTML 里写的相对 CDN 路径（/cdn/shop/files/x.webp）不是主题资源，按 Files 处理
+      const cls = classifyString(t);
+      if (cls && cls.kind === 'shopify-file') {
+        return {
+          external: {
+            kind: 'shopify-files',
+            bucket: cls.bucket,
+            scheme: cls.scheme,
+            raw: ref.raw,
+            name: cls.name,
+            key: ref.key,
+          },
+        };
+      }
+
       const rel = findAsset(site, t);
       return rel ? { rel } : { unresolved: { kind: 'asset', target: t, key: ref.key, raw: ref.raw } };
     }

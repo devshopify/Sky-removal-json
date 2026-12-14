@@ -10,7 +10,7 @@ import { buildZipName, mediaBundleKind } from '../src/core/bundle.js';
 import { parseExtraUrls, mergeManualMedia, kindOf } from '../src/core/extras.js';
 import { countSections, SECTION_LIMIT, parseTemplateJson } from '../src/core/template.js';
 import { sniffImageExt, conversionTarget, mimeOfExt } from '../src/core/media-format.js';
-import { classifyString } from '../src/core/parsers/shared.js';
+import { classifyString, extractHtmlUrls } from '../src/core/parsers/shared.js';
 import { createMemoryReader } from '../src/core/fsa-reader.js';
 import { originalName } from '../src/core/downloader.js';
 
@@ -278,6 +278,44 @@ console.log('\n== 断言：按 JSON 扩展名转码的判断 ==');
   check('视频不参与转码', String(conversionTarget('a.mp4', mp4)), 'null');
   check('gif 不参与转码', String(conversionTarget('a.gif', png)), 'null');
   check('webp 的 MIME', mimeOfExt('.webp'), 'image/webp');
+}
+
+console.log('\n== 断言：HTML 里的相对 CDN 图片也能识别 ==');
+{
+  const enc = new TextEncoder();
+  const map = new Map([
+    ['assets/placeholder.txt', enc.encode('x')],
+    ['layout/theme.liquid', enc.encode('x')],
+    ['sections/icon.liquid', enc.encode(
+      '<div class="ico"><img src="/cdn/shop/files/anti-aging-mask-therapy-icon1.webp" alt=""></div>'
+    )],
+    ['sections/html-box.liquid', enc.encode('{% schema %}{% endschema %}')],
+    ['templates/a.json', enc.encode(JSON.stringify({ sections: { main: { type: 'icon' } } }))],
+    ['templates/b.json', enc.encode(JSON.stringify({
+      sections: {
+        main: {
+          type: 'html-box',
+          settings: { html: '<img src="/cdn/shop/files/hero-badge-v2.webp?width=400">' },
+        },
+      },
+    }))],
+  ]);
+  const site = await scanSite(createMemoryReader('mem', map));
+
+  const depsA = await resolveDependencies(site, 'templates/a.json');
+  check('liquid 里的相对图片进媒体', depsA.media.map((m) => m.name).join(','), 'anti-aging-mask-therapy-icon1.webp');
+  check('归到 files 桶', depsA.media[0] && depsA.media[0].bucket, 'files');
+  check('识别为图片', depsA.media[0] && depsA.media[0].kind, 'image');
+
+  const depsB = await resolveDependencies(site, 'templates/b.json');
+  check('json 里的 HTML 图片进媒体', depsB.media.map((m) => m.name).join(','), 'hero-badge-v2.webp');
+
+  const c = classifyString('/cdn/shop/files/a.webp?v=2');
+  check('相对路径类型', c && c.kind, 'shopify-file');
+  check('相对路径取名', c && c.name, 'a.webp');
+  check('走店内存引用（用填的地址拼）', c && c.scheme, 'shopify');
+  check('HTML 抽取', extractHtmlUrls('<img src="/x/a.webp"><div style="background:url(/x/b.png)"></div>').join(','),
+    '/x/a.webp,/x/b.png');
 }
 
 console.log('\n== 断言：图片 / 视频分开打包 ==');

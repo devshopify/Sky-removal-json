@@ -74,6 +74,11 @@ export function parseLiquidRefs(rel, text) {
     }
   }
 
+  // HTML 里的 src="..."，例如 <img src="/cdn/shop/files/anti-aging-mask-icon1.webp">
+  for (const m of text.matchAll(/<[a-z][^>]*?\b(?:src|data-src|poster)\s*=\s*["']([^"']+)["']/gi)) {
+    add(m[1], 'asset', 'liquid:html-src');
+  }
+
   // 内联 <style> 里的 url(...)（主题里很常见）
   for (const m of text.matchAll(RE.inlineStyle)) {
     for (const u of m[1].matchAll(RE.cssUrl)) {

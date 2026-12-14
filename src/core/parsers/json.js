@@ -1,4 +1,4 @@
-import { classifyString } from './shared.js';
+import { classifyString, extractHtmlUrls } from './shared.js';
 
 /**
  * Shopify 导出的模板 JSON 会在开头带一段块注释，标准 JSON.parse 会失败。
@@ -172,6 +172,22 @@ export function parseJsonRefs(rel, raw) {
           type: 'page-css',
           key,
           raw: value,
+        });
+      }
+      continue;
+    }
+
+    // settings 里常有人写整块 HTML，图片地址藏在 <img src="…"> 里
+    if (value.includes('<')) {
+      for (const url of extractHtmlUrls(value)) {
+        const c = classifyString(url);
+        if (!c) continue;
+        refs.push({
+          target: c.name || url,
+          type: 'raw',
+          key,
+          raw: url,
+          classified: c,
         });
       }
       continue;

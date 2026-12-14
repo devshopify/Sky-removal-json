@@ -348,6 +348,11 @@
 
   <h3>图片：按 JSON 里的扩展名转码</h3>
   <p>
+    图片引用有两种写法都会识别：<code>shopify://shop_images/xxx.webp</code>，以及直接写在 HTML 里的
+    <code>/cdn/shop/files/xxx.webp</code>（例如 <code>&lt;img src="/cdn/shop/files/icon1.webp"&gt;</code>）。
+    后者会按「图片来源地址」拼出完整 URL 去下载，所以这个地址要填成对应的站点。
+  </p>
+  <p>
     有些主题的素材文件名和真实内容不一致（比如写 <code>xxx.webp</code>、实际是 PNG）。
     Shopify 上传时按内容识别类型，会把它改名成 <code>.png</code>，导致主题里的
     <code>shopify://shop_images/xxx.webp</code> 引用对不上、图片不显示。

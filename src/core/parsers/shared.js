@@ -148,14 +148,51 @@ export function classifyString(raw) {
     return { kind: 'dynamic', text: t };
   }
 
-  // 主题内的相对路径 / 文件名
+  // 相对 CDN 路径：写在 HTML / settings 里的 <img src="/cdn/shop/files/xxx.webp">
+  // 这类没有域名，按「店内存引用」处理，下载时用页面里填的图片来源地址拼
   const clean = t.split('?')[0].split('#')[0];
+
+  const filesRel = clean.match(/^\/?cdn\/shop\/files\/([^/]+)$/i);
+  if (filesRel) {
+    return {
+      kind: 'shopify-file',
+      bucket: 'files',
+      name: decodeURIComponent(filesRel[1]),
+      text: t,
+      scheme: 'shopify',
+    };
+  }
+
+  // /cdn/shop/t/<id>/assets/xxx.css —— 主题资源的绝对形式
+  const assetRel = clean.match(/^\/?cdn\/shop\/t\/[^/]+\/assets\/([^/]+)$/i);
+  if (assetRel) {
+    return { kind: 'cdn-asset', name: decodeURIComponent(assetRel[1]), text: t, scheme: 'http' };
+  }
+
+  // 主题内的相对路径 / 文件名
   const ext = extname(clean).toLowerCase();
   if (ext && KNOWN_EXT.has(ext)) {
     return { kind: 'theme-asset', name: clean, text: t };
   }
 
   return null;
+}
+
+const HTML_URL_RE = /(?:src|data-src|data-bg|poster)\s*=\s*["']([^"']+)["']/gi;
+const HTML_CSS_URL_RE = /url\(\s*["']?([^"')]+)["']?\s*\)/gi;
+
+/**
+ * 从一段 HTML / 内联 CSS 里抽出资源地址。
+ * settings 里常有人写整块 HTML，<img src="/cdn/shop/files/…"> 全藏在里面。
+ */
+export function extractHtmlUrls(text) {
+  if (!text || typeof text !== 'string') return [];
+  if (!text.includes('<') && !/url\s*\(/i.test(text)) return [];
+
+  const out = [];
+  for (const m of text.matchAll(HTML_URL_RE)) out.push(m[1]);
+  for (const m of text.matchAll(HTML_CSS_URL_RE)) out.push(m[1]);
+  return out;
 }
 
 export function humanSize(bytes) {

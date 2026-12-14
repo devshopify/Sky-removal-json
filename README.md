@@ -46,7 +46,7 @@ npm run preview    # 预览构建结果
 | --- | --- |
 | **liquid**（section / snippet / layout） | 顺着 `{% render %}` `{% section %}` 递归展开，逐个比对 B 站 |
 | **样式 / 脚本** | `{{ 'x.css' \| asset_url \| stylesheet_tag }}`、`script_tag`、`page_css` 字段、CSS 里的 `url(...)` 都会识别，命中的 CSS / JS 一起纳入比对 |
-| **媒体** | `shopify://` 协议的引用（`shop_images` / `files`）进下载清单；`videos` 只列清单不下载（见下文）；A 站 `assets/` 里有同名文件的走文件比对 |
+| **媒体** | `shopify://` 协议的引用（`shop_images` / `files`）进下载清单；HTML / settings 里直接写的相对路径 `/cdn/shop/files/xxx.webp` 同样识别并下载；`videos` 只列清单不下载（见下文）；A 站 `assets/` 里有同名文件的走文件比对 |
 
 `https://cdn.shopify.com/...` 这类带完整地址的图片本身就能跨站访问，不进下载清单，
 只在「其他外部引用」里列出来备查。
